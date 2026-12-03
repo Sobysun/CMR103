@@ -1,0 +1,55 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>R1.03 · Du mètre cube au centimètre cube</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;background:#101b25;color:#eff4f4;font:16px system-ui,sans-serif;display:flex;flex-direction:column}header,footer{padding:12px clamp(12px,4vw,60px)}header{display:flex;justify-content:space-between;color:#aabdc8;border-bottom:1px solid #334453;font-size:13px}main{position:relative;flex:1;min-height:0}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}aside{position:absolute;top:8px;right:12px;display:flex;gap:4px}button{background:#203342;color:white;border:1px solid #486173;border-radius:7px;padding:8px 13px;font:inherit;cursor:pointer}button:disabled{opacity:.35}button:focus-visible{outline:3px solid #ffd58a}h1{font-size:clamp(20px,3vw,32px);margin:2px 0 5px}p{margin:3px 0 8px}footer{background:#162632;border-top:1px solid #354c5c}small{color:#8edbca}nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#next,#answer{background:#a6e2d3;color:#102c2c;font-weight:650}#answer{margin-bottom:8px}aside button{font-size:14px;padding:6px 10px}.help{font-size:12px;color:#b1c2cb;margin:6px 0} @media(max-width:500px){header,footer{padding:8px 12px}nav button{font-size:13px;padding:7px}.help{font-size:11px}}
+</style><header><b>R1.03 · Conversions de volumes</b><span>IUT d’Angoulême · GMP</span></header><main><canvas aria-label="Modèle de cubes manipulable en trois dimensions"></canvas><aside><button id="minus" aria-label="Réduire le zoom">−</button><button id="plus" aria-label="Augmenter le zoom">+</button><button id="reset">Recentrer</button></aside></main><footer><small id="count"></small><h1 id="title"></h1><p id="caption" aria-live="polite"></p><button id="answer" hidden>Voir la décomposition</button><nav><button id="prev">◀ Précédent</button><button id="replay">↺ Revoir cette étape</button><button id="next">Suivant ▶</button></nav><div class="help">Glisser pour tourner · molette ou pincement pour zoomer autour du point choisi</div></footer>
+<script>
+const el=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const titles=['Un cube de 1 m de côté','Construire un mètre cube','Isoler un litre','Du litre au centimètre cube','Trois volumes à la même échelle'];
+let step,started,revealed,yaw,pitch,zoom,panX,panY,w,h,scale,origin,center,dirty=true;
+const clamp=(v,l,u)=>Math.max(l,Math.min(v,u)), smooth=v=>(v=clamp(v,0,1),v*v*(3-2*v));
+function view(){yaw=.43;pitch=.37;zoom=1;panX=panY=0;dirty=true}
+function go(s){step=clamp(s,0,4);started=performance.now();revealed=false;view();el('title').textContent=titles[step];el('count').textContent='ÉTAPE '+(step+1)+' / 5';el('prev').disabled=!step;el('next').disabled=step===4;el('answer').hidden=step!==3}
+el('prev').onclick=()=>go(step-1);el('next').onclick=()=>go(step+1);el('replay').onclick=()=>go(step);el('reset').onclick=view;el('answer').onclick=()=>{revealed=true;started=performance.now();el('answer').hidden=true;dirty=true};
+function project(x,y,z){x-=center[0];y-=center[1];z-=center[2];const horizontal=x*Math.cos(yaw)-z*Math.sin(yaw),depth=x*Math.sin(yaw)+z*Math.cos(yaw);return [origin[0]+horizontal*scale,origin[1]+(depth*Math.sin(pitch)-y*Math.cos(pitch))*scale]}
+function line(a,b,color='#d9efed',width=1){ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+const teal=['#54bfae','#367e82','#87d9c4'],gold=['#e6a84d','#ac702e','#ffcf80'],blue=['#8bb8ff','#507bc2','#bad4ff'];
+function face(points,color,edge){ctx.beginPath();points.forEach((v,i)=>i?ctx.lineTo(...v):ctx.moveTo(...v));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge?'#193b43':color;ctx.lineWidth=edge?.7:.6;ctx.stroke()}
+function box(x,y,z,d,pal,edge=false,visible=[true,true,true]){
+ const X=x+d,Y=y+d,Z=z+d,s=Math.sin(yaw)>=0?X:x,f=Math.cos(yaw)>=0?Z:z;
+ const p=project;
+ if(visible[0])face([p(x,y,f),p(X,y,f),p(X,Y,f),p(x,Y,f)],pal[0],edge);
+ if(visible[1])face([p(s,y,z),p(s,y,Z),p(s,Y,Z),p(s,Y,z)],pal[1],edge);
+ if(visible[2])face([p(x,Y,z),p(X,Y,z),p(X,Y,Z),p(x,Y,Z)],pal[2],edge)
+}
+function tag(point,text,dx,dy){ctx.font='600 '+(w<500?12:15)+'px system-ui';const width=ctx.measureText(text).width+14,x=clamp(point[0]+dx,width/2+3,w-width/2-3),y=clamp(point[1]+dy,14,h-14);line(point,[x,y],'#d2dfdf');ctx.fillStyle='#182a36';ctx.fillRect(x-width/2,y-11,width,22);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#eff8f8';ctx.fillText(text,x,y)}
+function dimensions(){const p=project;for(let i=0;i<=10;i++)line(p(i/10,0,1),p(i/10,0,1.035),'#fff',1.4);tag(p(.5,0,1),'1 m = 10 dm',0,30);tag(p(0,.52,1),'1 m',-22,0);tag(p(1,0,.5),'1 m',25,20)}
+function amount(t){if(t<1.6)return Math.min(10,1+Math.floor(t*8));if(t<2.6)return 10;if(t<4.2)return Math.min(100,10*(1+Math.floor((t-2.6)*7)));if(t<5.2)return 100;return Math.min(1000,100*(1+Math.floor((t-5.2)*5)))}
+function lattice(n,d,pal,offset=[0,0,0],skipCorner=false){const blocks=[],sx=Math.sin(yaw)>=0?1:-1,sz=Math.cos(yaw)>=0?1:-1;
+ const has=(x,y,z)=>x>=0&&x<10&&y>=0&&y<10&&z>=0&&z<10&&100*y+10*(9-z)+x<n&&!(skipCorner&&x===9&&y===9&&z===9);
+ for(let y=0;y<10;y++)for(let z=0;z<10;z++)for(let x=0;x<10;x++){if(!has(x,y,z))continue;const faces=[!has(x,y,z+sz),!has(x+sx,y,z),!has(x,y+1,z)];if(faces.some(Boolean))blocks.push([x,y,z,faces,(x*Math.sin(yaw)+z*Math.cos(yaw))*Math.cos(pitch)+y*Math.sin(pitch)])}
+ blocks.sort((a,b)=>a[4]-b[4]);for(const [x,y,z,f] of blocks)box(offset[0]+x*d,offset[1]+y*d,offset[2]+z*d,d,pal,true,f)
+}
+function paint(now){const t=(now-started)/1000,active=(step===1||step===3&&revealed)?t<8:step===2&&t<4;
+ if(dirty||active||paint.active){dirty=false;w=canvas.clientWidth;h=canvas.clientHeight;const ratio=Math.min(devicePixelRatio,2);if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
+ center=[.5,.43,.5];scale=Math.min(w*.51,h*.54);origin=[w*.49+panX,h*.52+panY];let msg='';
+ const movement=smooth((t-.75)/1.6),focus=smooth((t-1.6)/1.8);
+ if(step===2){center=center.map((v,i)=>v+( [1.35,.055,1.08][i]-v)*focus);scale*=1+4*focus}
+ if(step===4){center=[1.03,.4,.6];scale=Math.min(w*.385,h*.54)}
+ scale*=zoom;
+ if(step===0){box(0,0,0,1,teal);dimensions();msg='Chaque arête mesure 1 m. Le volume vaut 1 m × 1 m × 1 m = 1 m³.'}
+ if(step===1||step===3&&revealed){const small=step===3,d=small?.01:.1;if(small){center=[.05,.043,.05];scale*=10}const n=amount(t);lattice(n,d,small?blue:teal);const unit=small?'cm³':'dm³';msg=n<=10?'Une rangée : '+n+' / 10 cubes de 1 '+unit+'.':n<=100?'Une couche : '+n/10+' rangées × 10 cubes = '+n+' cubes.':n<1000?n/100+' couches × 100 cubes = '+n+' cubes.':small?'1 L = 1 000 cm³. Donc 1 m³ = 1 000 × 1 000 cm³ = 1 000 000 cm³.':'10 couches × 100 cubes = 1 000 cubes de 1 dm³. Donc 1 m³ = 1 000 dm³.';
+ if(small&&n===1000){const a=project(.09,.1,.1),b=project(.1,.1,.1);line(a,b,'#fff',3);tag([(a[0]+b[0])/2,(a[1]+b[1])/2],'1 cm',34,-31)}}
+ if(step===2){lattice(1000,.1,teal,[0,0,0],true);const x=.9+.4*movement,y=.9*(1-movement),z=.9+.13*movement;box(x,y,z,.1,gold,true);if(focus>.9)tag(project(x+.05,y,z+.1),'1 dm = 10 cm',0,28);msg='On extrait un seul des 1 000 cubes. Son arête mesure 1 dm et son volume vaut 1 dm³, soit 1 litre.'}
+ if(step===3&&!revealed){box(0,0,0,1,gold);msg='Combien de cubes de 1 cm de côté peut-on ranger dans ce cube de 1 litre ?'}
+ if(step===4){const objects=[[0,1,teal,'1 m³'],[1.44,.1,gold,'1 dm³'],[1.94,.01,blue,'1 cm³']];line(project(-.1,0,1),project(2.07,0,1),"#415764");for(const [x,d,p] of objects)box(x,0,1-d,d,p);for(const [x,d,p,label] of objects)tag(project(x+d/2,0,1),label,0,30);msg='D’un cube au suivant, l’arête est divisée par 10 et le volume par 1 000.'}
+ if(el('caption').textContent!==msg)el('caption').textContent=msg}paint.active=active;requestAnimationFrame(paint)}
+function magnify(k,x=w/2,y=h/2){const next=clamp(zoom*k,.35,100),factor=next/zoom;panX+=(x-origin[0])*(1-factor);panY+=(y-origin[1])*(1-factor);zoom=next;dirty=true}
+el('plus').onclick=()=>magnify(1.35);el('minus').onclick=()=>magnify(1/1.35);
+function pos(e){const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+canvas.onwheel=e=>{e.preventDefault();magnify(Math.exp(-clamp(e.deltaY,-150,150)*.004),...pos(e))};
+const fingers=new Map(),dist=([a,b])=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,pos(e))};
+canvas.onpointermove=e=>{if(!fingers.has(e.pointerId))return;const before=[...fingers.values()],old=fingers.get(e.pointerId),point=pos(e);fingers.set(e.pointerId,point);const after=[...fingers.values()];if(after.length===1){yaw+=(point[0]-old[0])*.009;pitch=clamp(pitch+(point[1]-old[1])*.007,.08,1.4)}else if(after.length===2&&dist(before)>1){magnify(dist(after)/dist(before),(after[0][0]+after[1][0])/2,(after[0][1]+after[1][1])/2)}dirty=true};
+canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId);new ResizeObserver(()=>{dirty=true}).observe(canvas);
+go(0);requestAnimationFrame(paint);
+</script></html>
